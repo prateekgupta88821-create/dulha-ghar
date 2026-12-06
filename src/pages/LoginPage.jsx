@@ -1,12 +1,17 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import { BRAND_CONFIG } from '../config/brand'
 import AuthCardLayout from '../components/auth/AuthCardLayout'
 import ErrorMessage from '../components/common/ErrorMessage'
 import FormInput from '../components/common/FormInput'
 import LoadingSpinner from '../components/common/LoadingSpinner'
-import { loginCustomer, requestPasswordReset } from '../services/authService'
+import { useAuth } from '../hooks/useAuth'
+import {
+  loginWithPortalRole,
+  requestPasswordReset,
+  resendVerificationEmail,
+} from '../services/authService'
 import { validateEmail, validateLoginPassword } from '../utils/validation'
 
 const PORTAL_COPY = {
@@ -16,38 +21,78 @@ const PORTAL_COPY = {
     subtitle: `Sign in to view your ${BRAND_CONFIG.loyaltyCardName}, check stamp milestones, and explore showroom gifts.`,
     heading: 'Sign in to your Gift Club account',
     subheading: `Use the email and password registered with ${BRAND_CONFIG.loyaltyProgramName}.`,
+    expectedRoles: ['customer'],
   },
   staff: {
     eyebrow: 'Showroom Staff Access',
     title: `${BRAND_CONFIG.shopName} Staff Desk`,
     subtitle: `Sign in with your showroom staff credentials to verify purchases and issue ${BRAND_CONFIG.loyaltyCardName} stamps.`,
     heading: 'Staff portal sign in',
-    subheading: 'Authorized showroom counter associates only.',
+    subheading: 'Authorized showroom staff and owners only.',
+    expectedRoles: ['staff', 'owner'],
   },
   admin: {
     eyebrow: 'Showroom Admin Access',
-    title: `${BRAND_CONFIG.shopName} Admin`,
-    subtitle: `Sign in with your administrator credentials to manage ${BRAND_CONFIG.loyaltyProgramName} rewards, members, and reports.`,
-    heading: 'Administrator sign in',
-    subheading: 'Authorized showroom management only.',
+    title: `${BRAND_CONFIG.shopName} Admin & Staff`,
+    subtitle: `Sign in with your authorized staff or owner credentials to manage ${BRAND_CONFIG.loyaltyProgramName}.`,
+    heading: 'Admin & staff portal sign in',
+    subheading: 'No public registration — authorized showroom accounts only.',
+    expectedRoles: ['staff', 'owner'],
   },
 }
 
+function getRedirectTarget(role, fromState) {
+  if (role === 'owner') {
+    if (fromState?.pathname?.startsWith('/admin')) return fromState.pathname
+    return '/admin'
+  }
+  if (role === 'staff') {
+    if (fromState?.pathname?.startsWith('/staff')) return fromState.pathname
+    return '/staff'
+  }
+  if (role === 'customer') {
+    if (fromState?.pathname?.startsWith('/dashboard')) return fromState.pathname
+    return '/dashboard'
+  }
+  return '/'
+}
+
 export default function LoginPage({ portalRole = 'customer' }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const {
+    isAuthenticated,
+    isEmailVerified,
+    role,
+    sessionExpired,
+    clearSessionExpired,
+    refreshProfile,
+  } = useAuth()
+
   const copy = PORTAL_COPY[portalRole] ?? PORTAL_COPY.customer
 
   const [mode, setMode] = useState('login')
   const [values, setValues] = useState({
     email: '',
     password: '',
-    rememberMe: false,
   })
   const [resetEmail, setResetEmail] = useState('')
   const [touched, setTouched] = useState({})
   const [errors, setErrors] = useState({})
   const [resetError, setResetError] = useState('')
+  const [resetNotice, setResetNotice] = useState('')
   const [formError, setFormError] = useState('')
+  const [needsVerification, setNeedsVerification] = useState(false)
+  const [resendNotice, setResendNotice] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  if (isAuthenticated && isEmailVerified) {
+    return <Navigate to={getRedirectTarget(role, location.state?.from)} replace />
+  }
+
+  const showSessionExpired =
+    Boolean(sessionExpired || location.state?.sessionExpired) && !formError
+  const showPasswordUpdated = Boolean(location.state?.passwordUpdated) && !formError
 
   const validateField = (fieldName, nextValues) => {
     if (fieldName === 'email') {
@@ -60,11 +105,12 @@ export default function LoginPage({ portalRole = 'customer' }) {
   }
 
   const handleChange = (event) => {
-    const { name, type, value, checked } = event.target
-    const nextValue = type === 'checkbox' ? checked : value
-    const nextValues = { ...values, [name]: nextValue }
+    const { name, value } = event.target
+    const nextValues = { ...values, [name]: value }
     setValues(nextValues)
     setFormError('')
+    setNeedsVerification(false)
+    clearSessionExpired()
 
     if (touched[name]) {
       setErrors((prev) => ({
@@ -86,6 +132,9 @@ export default function LoginPage({ portalRole = 'customer' }) {
   const handleLoginSubmit = async (event) => {
     event.preventDefault()
     setFormError('')
+    setNeedsVerification(false)
+    setResendNotice('')
+    clearSessionExpired()
 
     setTouched({ email: true, password: true })
     const nextErrors = {
@@ -100,14 +149,36 @@ export default function LoginPage({ portalRole = 'customer' }) {
 
     setIsSubmitting(true)
     try {
-      await loginCustomer({
-        email: values.email.trim(),
+      const result = await loginWithPortalRole({
+        email: values.email,
         password: values.password,
-        rememberMe: values.rememberMe,
-        role: portalRole,
+        expectedRoles: copy.expectedRoles,
+      })
+      setValues((prev) => ({ ...prev, password: '' }))
+      await refreshProfile()
+      navigate(getRedirectTarget(result.profile.role, location.state?.from), {
+        replace: true,
       })
     } catch (error) {
+      if (error?.code === 'EMAIL_NOT_CONFIRMED') {
+        setNeedsVerification(true)
+      }
       setFormError(error?.message || 'Unable to sign in right now.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleResendVerification = async () => {
+    setResendNotice('')
+    setIsSubmitting(true)
+    try {
+      await resendVerificationEmail(values.email)
+      setResendNotice(
+        'A verification link has been sent to your email address.'
+      )
+    } catch (error) {
+      setFormError(error?.message || 'Unable to resend verification email.')
     } finally {
       setIsSubmitting(false)
     }
@@ -116,6 +187,7 @@ export default function LoginPage({ portalRole = 'customer' }) {
   const handleForgotSubmit = async (event) => {
     event.preventDefault()
     setFormError('')
+    setResetNotice('')
 
     const emailError = validateEmail(resetEmail)
     setResetError(emailError)
@@ -125,7 +197,10 @@ export default function LoginPage({ portalRole = 'customer' }) {
 
     setIsSubmitting(true)
     try {
-      await requestPasswordReset(resetEmail.trim())
+      await requestPasswordReset(resetEmail)
+      setResetNotice(
+        'If an account exists for this email address, a password reset link has been sent.'
+      )
     } catch (error) {
       setFormError(error?.message || 'Unable to send password reset email.')
     } finally {
@@ -148,7 +223,50 @@ export default function LoginPage({ portalRole = 'customer' }) {
             <p className="mt-1 text-sm text-[#777777]">{copy.subheading}</p>
           </div>
 
+          {showSessionExpired && (
+            <ErrorMessage
+              className="mt-5"
+              message="Your session has expired. Please sign in again."
+            />
+          )}
+
+          {showPasswordUpdated && (
+            <p
+              role="status"
+              className="mt-5 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Your password has been updated. Please sign in with your new
+                password.
+              </span>
+            </p>
+          )}
+
           <ErrorMessage message={formError} className="mt-5" />
+
+          {needsVerification && values.email.trim() && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D4AF37]/40 bg-[#FAF8F2] p-3.5 text-xs text-[#242424]">
+              <span>Need a new confirmation link?</span>
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={isSubmitting}
+                className="font-semibold text-[#11121B] underline decoration-[#D4AF37] underline-offset-2"
+              >
+                Resend verification email
+              </button>
+            </div>
+          )}
+
+          {resendNotice && (
+            <p
+              role="status"
+              className="mt-3 rounded-2xl border border-[#D4AF37]/40 bg-[#FAF8F2] p-3.5 text-xs text-[#242424]"
+            >
+              {resendNotice}
+            </p>
+          )}
 
           <form
             onSubmit={handleLoginSubmit}
@@ -184,27 +302,16 @@ export default function LoginPage({ portalRole = 'customer' }) {
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label
-                htmlFor="login-remember"
-                className="inline-flex cursor-pointer items-center gap-2 text-sm text-[#242424]"
-              >
-                <input
-                  id="login-remember"
-                  name="rememberMe"
-                  type="checkbox"
-                  checked={values.rememberMe}
-                  onChange={handleChange}
-                  disabled={isSubmitting}
-                  className="h-4 w-4 rounded border-[#11121B]/30 text-[#11121B] focus:ring-[#D4AF37]"
-                />
-                <span>Remember me</span>
-              </label>
+              <span className="text-xs text-[#777777]">
+                Session stays active in this browser tab.
+              </span>
 
               <button
                 type="button"
                 onClick={() => {
                   setFormError('')
                   setResetError('')
+                  setResetNotice('')
                   setResetEmail(values.email)
                   setMode('forgot')
                 }}
@@ -244,6 +351,7 @@ export default function LoginPage({ portalRole = 'customer' }) {
             onClick={() => {
               setFormError('')
               setResetError('')
+              setResetNotice('')
               setMode('login')
             }}
             disabled={isSubmitting}
@@ -258,12 +366,21 @@ export default function LoginPage({ portalRole = 'customer' }) {
               Reset your password
             </h2>
             <p className="mt-1 text-sm text-[#777777]">
-              Enter your registered email address and we will prepare a recovery
-              link once authentication is connected.
+              Enter your registered email address and we will send a secure
+              password recovery link.
             </p>
           </div>
 
           <ErrorMessage message={formError} className="mt-5" />
+
+          {resetNotice && (
+            <p
+              role="status"
+              className="mt-5 rounded-2xl border border-[#D4AF37]/40 bg-[#FAF8F2] p-3.5 text-xs leading-relaxed text-[#242424]"
+            >
+              {resetNotice}
+            </p>
+          )}
 
           <form
             onSubmit={handleForgotSubmit}
@@ -281,6 +398,7 @@ export default function LoginPage({ portalRole = 'customer' }) {
               onChange={(e) => {
                 setResetEmail(e.target.value)
                 setFormError('')
+                setResetNotice('')
                 if (resetError) {
                   setResetError(validateEmail(e.target.value))
                 }

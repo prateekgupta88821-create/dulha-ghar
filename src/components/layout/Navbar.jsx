@@ -1,7 +1,14 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
+import { useAuth } from '../../hooks/useAuth'
 import BrandLogo from '../common/BrandLogo'
+
+function getPortalTarget(role) {
+  if (role === 'owner') return { to: '/admin', label: 'Admin Dashboard' }
+  if (role === 'staff') return { to: '/staff', label: 'Staff Desk' }
+  return { to: '/dashboard', label: 'My Dashboard' }
+}
 
 export default function Navbar({
   variant = 'public',
@@ -14,8 +21,11 @@ export default function Navbar({
   sidebarOpen = false,
   onToggleSidebar,
 }) {
+  const { isAuthenticated, isEmailVerified, role } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const closeMenu = () => setMobileMenuOpen(false)
+  const isSignedIn = isAuthenticated && isEmailVerified
+  const portalTarget = getPortalTarget(role)
 
   if (variant === 'portal') {
     return (
@@ -108,24 +118,35 @@ export default function Navbar({
 
         {/* Desktop Auth Actions */}
         <div className="hidden items-center gap-3 md:flex">
-          <NavLink
-            to="/login"
-            className={({ isActive }) =>
-              `rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-[#11121B]/10 text-[#11121B]'
-                  : 'text-[#242424] hover:bg-[#11121B]/5 hover:text-[#11121B]'
-              }`
-            }
-          >
-            Login
-          </NavLink>
-          <Link
-            to="/join"
-            className="rounded-full border border-[#D4AF37] bg-[#11121B] px-5 py-2 text-sm font-semibold text-[#D4AF37] transition-colors hover:bg-[#1d1f2e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
-          >
-            Join Now
-          </Link>
+          {isSignedIn ? (
+            <Link
+              to={portalTarget.to}
+              className="rounded-full border border-[#D4AF37] bg-[#11121B] px-5 py-2 text-sm font-semibold text-[#D4AF37] transition-colors hover:bg-[#1d1f2e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
+            >
+              {portalTarget.label}
+            </Link>
+          ) : (
+            <>
+              <NavLink
+                to="/login"
+                className={({ isActive }) =>
+                  `rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[#11121B]/10 text-[#11121B]'
+                      : 'text-[#242424] hover:bg-[#11121B]/5 hover:text-[#11121B]'
+                  }`
+                }
+              >
+                Login
+              </NavLink>
+              <Link
+                to="/join"
+                className="rounded-full border border-[#D4AF37] bg-[#11121B] px-5 py-2 text-sm font-semibold text-[#D4AF37] transition-colors hover:bg-[#1d1f2e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
+              >
+                Join Now
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile Menu Toggle */}
@@ -177,20 +198,32 @@ export default function Navbar({
             </Link>
 
             <div className="mt-3 flex flex-col gap-2 border-t border-[#11121B]/10 pt-3">
-              <Link
-                to="/login"
-                onClick={closeMenu}
-                className="rounded-full border border-[#11121B]/20 px-4 py-2.5 text-center text-sm font-medium text-[#242424] hover:bg-[#FAF8F2]"
-              >
-                Login
-              </Link>
-              <Link
-                to="/join"
-                onClick={closeMenu}
-                className="rounded-full border border-[#D4AF37] bg-[#11121B] px-4 py-2.5 text-center text-sm font-semibold text-[#D4AF37] hover:bg-[#1d1f2e]"
-              >
-                Join Now
-              </Link>
+              {isSignedIn ? (
+                <Link
+                  to={portalTarget.to}
+                  onClick={closeMenu}
+                  className="rounded-full border border-[#D4AF37] bg-[#11121B] px-4 py-2.5 text-center text-sm font-semibold text-[#D4AF37] hover:bg-[#1d1f2e]"
+                >
+                  {portalTarget.label}
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={closeMenu}
+                    className="rounded-full border border-[#11121B]/20 px-4 py-2.5 text-center text-sm font-medium text-[#242424] hover:bg-[#FAF8F2]"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to="/join"
+                    onClick={closeMenu}
+                    className="rounded-full border border-[#D4AF37] bg-[#11121B] px-4 py-2.5 text-center text-sm font-semibold text-[#D4AF37] hover:bg-[#1d1f2e]"
+                  >
+                    Join Now
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </nav>

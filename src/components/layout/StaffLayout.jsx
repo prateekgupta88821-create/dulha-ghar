@@ -8,6 +8,7 @@ import {
   Shield,
 } from 'lucide-react'
 import { BRAND_CONFIG } from '../../config/brand'
+import { useAuth } from '../../hooks/useAuth'
 import ConfirmationModal from '../common/ConfirmationModal'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar'
@@ -31,17 +32,25 @@ const STAFF_NAV_ITEMS = [
 
 export default function StaffLayout() {
   const navigate = useNavigate()
+  const { profile, signOut } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [logoutModalOpen, setLogoutModalOpen] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const handleRequestLogout = () => {
     setSidebarOpen(false)
     setLogoutModalOpen(true)
   }
 
-  const handleConfirmLogout = () => {
-    setLogoutModalOpen(false)
-    navigate('/staff/login')
+  const handleConfirmLogout = async () => {
+    setIsLoggingOut(true)
+    try {
+      await signOut()
+      setLogoutModalOpen(false)
+      navigate('/staff/login', { replace: true })
+    } finally {
+      setIsLoggingOut(false)
+    }
   }
 
   return (
@@ -54,6 +63,18 @@ export default function StaffLayout() {
         mobileOpen={sidebarOpen}
         onCloseMobile={() => setSidebarOpen(false)}
         navLabel="Staff navigation"
+        headerSlot={
+          profile && (
+            <div className="rounded-2xl border border-[#D4AF37]/30 bg-white/[0.04] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
+                {profile.role}
+              </p>
+              <p className="mt-0.5 truncate text-sm font-semibold text-white">
+                {profile.full_name}
+              </p>
+            </div>
+          )
+        }
         footerSlot={
           <div className="space-y-2 text-xs">
             <Link
@@ -92,7 +113,7 @@ export default function StaffLayout() {
           badgeSlot={
             <span className="hidden items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#FAF8F2] px-3 py-1 text-xs font-medium text-[#11121B] sm:inline-flex">
               <Shield className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
-              Showroom Staff
+              {profile?.role === 'owner' ? 'Owner' : 'Showroom Staff'}
             </span>
           }
           actionSlot={
@@ -128,12 +149,13 @@ export default function StaffLayout() {
         isOpen={logoutModalOpen}
         title={`Sign out of ${BRAND_CONFIG.shopName} Staff Desk?`}
         subtitle="Showroom Staff Portal"
-        message="You will be returned to the staff login screen."
+        message="You will be signed out and returned to the staff login screen."
         confirmLabel="Logout"
         cancelLabel="Stay on Staff Desk"
         variant="danger"
+        isLoading={isLoggingOut}
         onConfirm={handleConfirmLogout}
-        onClose={() => setLogoutModalOpen(false)}
+        onClose={() => !isLoggingOut && setLogoutModalOpen(false)}
       />
     </div>
   )

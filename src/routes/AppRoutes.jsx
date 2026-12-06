@@ -4,11 +4,13 @@ import CustomerLayout from '../components/layout/CustomerLayout'
 import PublicLayout from '../components/layout/PublicLayout'
 import StaffLayout from '../components/layout/StaffLayout'
 import ProtectedRoute from '../components/routes/ProtectedRoute'
+import AuthCallbackPage from '../pages/AuthCallbackPage'
 import DashboardPage from '../pages/DashboardPage'
 import HomePage from '../pages/HomePage'
 import JoinPage from '../pages/JoinPage'
 import LoginPage from '../pages/LoginPage'
 import NotFoundPage from '../pages/NotFoundPage'
+import ResetPasswordPage from '../pages/ResetPasswordPage'
 import RewardsPage from '../pages/RewardsPage'
 import AdminCustomersPage from '../pages/admin/AdminCustomersPage'
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
@@ -20,13 +22,6 @@ import AdminReportsPage from '../pages/admin/AdminReportsPage'
 import AdminSettingsPage from '../pages/admin/AdminSettingsPage'
 import AdminVerifyPurchasePage from '../pages/admin/AdminVerifyPurchasePage'
 
-// Future Supabase Auth integration will pass live session and role flags here.
-const PREVIEW_ACCESS = {
-  isCustomerAuthenticated: true,
-  isStaffAuthenticated: true,
-  isAdminAuthenticated: true,
-}
-
 export default function AppRoutes() {
   return (
     <Routes>
@@ -37,16 +32,15 @@ export default function AppRoutes() {
         <Route path="/staff/login" element={<LoginPage portalRole="staff" />} />
         <Route path="/admin/login" element={<LoginPage portalRole="admin" />} />
         <Route path="/join" element={<JoinPage />} />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute
-            isAllowed={PREVIEW_ACCESS.isCustomerAuthenticated}
-            redirectTo="/login"
-          >
+          <ProtectedRoute allowedRoles={['customer']} redirectTo="/login">
             <CustomerLayout />
           </ProtectedRoute>
         }
@@ -67,7 +61,7 @@ export default function AppRoutes() {
         path="/staff"
         element={
           <ProtectedRoute
-            isAllowed={PREVIEW_ACCESS.isStaffAuthenticated}
+            allowedRoles={['staff', 'owner']}
             redirectTo="/staff/login"
           >
             <StaffLayout />
@@ -91,7 +85,7 @@ export default function AppRoutes() {
         path="/admin"
         element={
           <ProtectedRoute
-            isAllowed={PREVIEW_ACCESS.isAdminAuthenticated}
+            allowedRoles={['owner']}
             redirectTo="/admin/login"
           >
             <AdminLayout />

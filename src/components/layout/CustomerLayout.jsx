@@ -11,13 +11,11 @@ import {
   User,
 } from 'lucide-react'
 import { BRAND_CONFIG } from '../../config/brand'
+import { useAuth } from '../../hooks/useAuth'
 import ConfirmationModal from '../common/ConfirmationModal'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar'
-import {
-  DASHBOARD_NAV_ITEMS,
-  MOCK_CUSTOMER,
-} from '../../data/customerMockData'
+import { DASHBOARD_NAV_ITEMS } from '../../data/customerMockData'
 
 const CUSTOMER_ICONS = {
   overview: LayoutDashboard,
@@ -30,9 +28,26 @@ const CUSTOMER_ICONS = {
 
 export default function CustomerLayout() {
   const navigate = useNavigate()
+  const { profile, signOut } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('overview')
   const [logoutModalOpen, setLogoutModalOpen] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  const customer = {
+    id: profile?.member_code ?? '',
+    fullName: profile?.full_name ?? 'Valued Guest',
+    email: profile?.email ?? '',
+    mobileNumber: profile?.mobile_number ?? '',
+    memberSince: profile?.created_at
+      ? new Date(profile.created_at).toLocaleDateString('en-IN', {
+          month: 'short',
+          year: 'numeric',
+        })
+      : '',
+    preferredStore: BRAND_CONFIG.locationLabel,
+    membershipTier: 'Gift Club Member',
+  }
 
   const sidebarItems = DASHBOARD_NAV_ITEMS.map((item) => ({
     ...item,
@@ -44,9 +59,15 @@ export default function CustomerLayout() {
     setLogoutModalOpen(true)
   }
 
-  const handleConfirmLogout = () => {
-    setLogoutModalOpen(false)
-    navigate('/login')
+  const handleConfirmLogout = async () => {
+    setIsLoggingOut(true)
+    try {
+      await signOut()
+      setLogoutModalOpen(false)
+      navigate('/login', { replace: true })
+    } finally {
+      setIsLoggingOut(false)
+    }
   }
 
   return (
@@ -63,13 +84,13 @@ export default function CustomerLayout() {
         headerSlot={
           <div className="rounded-2xl border border-[#D4AF37]/40 bg-[#FAF8F2] p-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
-              {MOCK_CUSTOMER.membershipTier}
+              {customer.membershipTier}
             </p>
             <p className="mt-0.5 truncate text-sm font-semibold text-[#11121B]">
-              {MOCK_CUSTOMER.fullName}
+              {customer.fullName}
             </p>
             <p className="mt-1 font-mono text-xs text-[#777777]">
-              {MOCK_CUSTOMER.id}
+              {customer.id}
             </p>
           </div>
         }
@@ -104,14 +125,14 @@ export default function CustomerLayout() {
           variant="portal"
           brandTo="/"
           portalLabel={BRAND_CONFIG.loyaltyProgramName}
-          portalTitle={MOCK_CUSTOMER.preferredStore}
+          portalTitle={customer.preferredStore}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
           badgeSlot={
             <div className="hidden items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#FAF8F2] px-3.5 py-1.5 text-xs sm:flex">
               <span className="text-[#777777]">Passport ID:</span>
               <span className="font-mono font-semibold text-[#11121B]">
-                {MOCK_CUSTOMER.id}
+                {customer.id}
               </span>
             </div>
           }
@@ -130,7 +151,7 @@ export default function CustomerLayout() {
         <main className="flex-1">
           <Outlet
             context={{
-              customer: MOCK_CUSTOMER,
+              customer,
               onLogout: handleRequestLogout,
             }}
           />
@@ -141,12 +162,13 @@ export default function CustomerLayout() {
         isOpen={logoutModalOpen}
         title={`Sign out of ${BRAND_CONFIG.shopName}?`}
         subtitle={BRAND_CONFIG.loyaltyProgramName}
-        message="You will be returned to the member login page."
+        message="You will be signed out of your current session and returned to the member login page."
         confirmLabel="Logout"
         cancelLabel="Stay on Dashboard"
         variant="danger"
+        isLoading={isLoggingOut}
         onConfirm={handleConfirmLogout}
-        onClose={() => setLogoutModalOpen(false)}
+        onClose={() => !isLoggingOut && setLogoutModalOpen(false)}
       />
     </div>
   )

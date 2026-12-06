@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import { BRAND_CONFIG } from '../../config/brand'
+import { useAuth } from '../../hooks/useAuth'
 import ConfirmationModal from '../common/ConfirmationModal'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar'
@@ -34,8 +35,10 @@ const ADMIN_ICONS = {
 
 export default function AdminLayout() {
   const navigate = useNavigate()
+  const { profile, signOut } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [logoutModalOpen, setLogoutModalOpen] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const sidebarItems = ADMIN_NAV_ITEMS.map((item) => ({
     ...item,
@@ -48,9 +51,15 @@ export default function AdminLayout() {
     setLogoutModalOpen(true)
   }
 
-  const handleConfirmLogout = () => {
-    setLogoutModalOpen(false)
-    navigate('/admin/login')
+  const handleConfirmLogout = async () => {
+    setIsLoggingOut(true)
+    try {
+      await signOut()
+      setLogoutModalOpen(false)
+      navigate('/admin/login', { replace: true })
+    } finally {
+      setIsLoggingOut(false)
+    }
   }
 
   return (
@@ -63,6 +72,18 @@ export default function AdminLayout() {
         mobileOpen={sidebarOpen}
         onCloseMobile={() => setSidebarOpen(false)}
         navLabel="Admin navigation"
+        headerSlot={
+          profile && (
+            <div className="rounded-2xl border border-[#D4AF37]/30 bg-white/[0.04] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
+                {profile.role}
+              </p>
+              <p className="mt-0.5 truncate text-sm font-semibold text-white">
+                {profile.full_name}
+              </p>
+            </div>
+          )
+        }
         footerSlot={
           <div className="space-y-2 text-xs">
             <Link
@@ -101,7 +122,7 @@ export default function AdminLayout() {
           badgeSlot={
             <span className="hidden items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#FAF8F2] px-3 py-1 text-xs font-medium text-[#11121B] sm:inline-flex">
               <Shield className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
-              Showroom Admin
+              Showroom Owner
             </span>
           }
           actionSlot={
@@ -137,12 +158,13 @@ export default function AdminLayout() {
         isOpen={logoutModalOpen}
         title={`Sign out of ${BRAND_CONFIG.shopName} Admin?`}
         subtitle="Showroom Management Portal"
-        message="You will be returned to the admin login screen."
+        message="You will be signed out and returned to the admin login screen."
         confirmLabel="Logout"
         cancelLabel="Stay in Admin"
         variant="danger"
+        isLoading={isLoggingOut}
         onConfirm={handleConfirmLogout}
-        onClose={() => setLogoutModalOpen(false)}
+        onClose={() => !isLoggingOut && setLogoutModalOpen(false)}
       />
     </div>
   )
