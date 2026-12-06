@@ -222,8 +222,11 @@ DECLARE
   v_client_mismatch BOOLEAN := false;
   v_purchase public.purchases%ROWTYPE;
   v_item JSONB;
+  v_raw_product_id TEXT;
   v_product_id UUID;
+  v_raw_qty TEXT;
   v_qty INTEGER;
+  v_raw_unit_price TEXT;
   v_client_unit_price NUMERIC;
   v_product public.products%ROWTYPE;
   v_line_rows JSONB := '[]'::jsonb;
@@ -300,33 +303,32 @@ BEGIN
   -- Create verified shell only after pricing checks, OR accumulate line details first before insert
   FOR v_item IN SELECT * FROM jsonb_array_elements(p_items)
   LOOP
-    BEGIN
-      v_product_id := (v_item ->> 'product_id')::UUID;
-    EXCEPTION WHEN OTHERS THEN
-      RAISE EXCEPTION 'Invalid product identifier provided.';
-    END;
-
-    IF v_product_id IS NULL THEN
+    v_raw_product_id := trim(COALESCE(v_item ->> 'product_id', ''));
+    IF v_raw_product_id = '' THEN
       RAISE EXCEPTION 'Each line item must specify a product.';
     END IF;
+    IF v_raw_product_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+      RAISE EXCEPTION 'Invalid product identifier provided.';
+    END IF;
+    v_product_id := v_raw_product_id::UUID;
 
-    BEGIN
-      v_qty := (v_item ->> 'quantity')::INTEGER;
-    EXCEPTION WHEN OTHERS THEN
+    v_raw_qty := trim(COALESCE(v_item ->> 'quantity', ''));
+    IF v_raw_qty !~ '^\d{1,6}$' THEN
       RAISE EXCEPTION 'Product quantities must be positive whole numbers.';
-    END;
+    END IF;
+    v_qty := v_raw_qty::INTEGER;
 
     IF v_qty IS NULL OR v_qty <= 0 THEN
       RAISE EXCEPTION 'Product quantities must be greater than zero.';
     END IF;
 
     -- Validate optional client-supplied unit_price is non-negative, but NEVER trust it for totals
-    IF (v_item ? 'unit_price') AND NULLIF(trim(v_item ->> 'unit_price'), '') IS NOT NULL THEN
-      BEGIN
-        v_client_unit_price := (v_item ->> 'unit_price')::NUMERIC;
-      EXCEPTION WHEN OTHERS THEN
+    v_raw_unit_price := NULLIF(trim(COALESCE(v_item ->> 'unit_price', '')), '');
+    IF v_raw_unit_price IS NOT NULL THEN
+      IF v_raw_unit_price !~ '^-?\d+(\.\d+)?$' THEN
         RAISE EXCEPTION 'Product unit price must be a valid numeric monetary value.';
-      END;
+      END IF;
+      v_client_unit_price := v_raw_unit_price::NUMERIC;
       IF v_client_unit_price < 0 THEN
         RAISE EXCEPTION 'Product unit price cannot be negative.';
       END IF;
