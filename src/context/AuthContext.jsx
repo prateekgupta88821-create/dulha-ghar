@@ -80,6 +80,10 @@ export function AuthProvider({ children }) {
           setSessionExpired(false)
           await syncProfileForUser(verifiedUser)
         }
+      } catch {
+        if (mounted) {
+          clearAuthState()
+        }
       } finally {
         if (mounted) {
           setIsLoading(false)

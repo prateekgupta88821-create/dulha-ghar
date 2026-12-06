@@ -1,32 +1,55 @@
 import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {}
+const supabaseUrl = env.VITE_SUPABASE_URL
 const supabaseKey =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  import.meta.env.VITE_SUPABASE_ANON_KEY
+  env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY
 
-if (!supabaseUrl || !supabaseKey) {
+if (typeof window !== 'undefined' && (!supabaseUrl || !supabaseKey)) {
   throw new Error(
     'Missing Supabase environment variables. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local.'
   )
 }
 
+const memoryStorage = new Map()
+
 /**
- * Custom storage adapter backed by sessionStorage so authentication tokens
- * persist across page refreshes without ever touching localStorage.
+ * Custom storage adapter backed by sessionStorage (with in-memory fallback if storage
+ * is restricted) so auth tokens persist cleanly without touching localStorage.
  */
 const sessionOnlyStorage = {
-  getItem: (key) => window.sessionStorage.getItem(key),
-  setItem: (key, value) => window.sessionStorage.setItem(key, value),
-  removeItem: (key) => window.sessionStorage.removeItem(key),
+  getItem: (key) => {
+    try {
+      return window.sessionStorage.getItem(key)
+    } catch {
+      return memoryStorage.get(key) ?? null
+    }
+  },
+  setItem: (key, value) => {
+    try {
+      window.sessionStorage.setItem(key, value)
+    } catch {
+      memoryStorage.set(key, value)
+    }
+  },
+  removeItem: (key) => {
+    try {
+      window.sessionStorage.removeItem(key)
+    } catch {
+      memoryStorage.delete(key)
+    }
+  },
 }
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
-  auth: {
-    storage: sessionOnlyStorage,
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-    flowType: 'pkce',
-  },
-})
+export const supabase =
+  supabaseUrl && supabaseKey
+    ? createClient(supabaseUrl, supabaseKey, {
+        auth: {
+          storage: sessionOnlyStorage,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          flowType: 'pkce',
+        },
+      })
+    : null

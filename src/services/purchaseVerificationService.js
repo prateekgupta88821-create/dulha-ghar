@@ -1,7 +1,11 @@
-async function resolveClient(supabaseClient) {
-  if (supabaseClient) return supabaseClient
-  const mod = await import('../lib/supabaseClient.js')
-  return mod.supabase
+import { supabase } from '../lib/supabaseClient.js'
+
+function resolveClient(supabaseClient) {
+  const client = supabaseClient ?? supabase
+  if (!client) {
+    throw new Error('Supabase client is not initialized.')
+  }
+  return client
 }
 
 /**
@@ -56,7 +60,7 @@ export async function searchActiveCustomers({
   query = '',
   limit = 25,
 } = {}) {
-  const client = await resolveClient(supabaseClient)
+  const client = resolveClient(supabaseClient)
   let builder = client
     .from('profiles')
     .select('id, member_code, full_name, email, mobile_number, is_active, created_at')
@@ -90,7 +94,7 @@ export async function fetchCustomerLoyaltySnapshot({
   customerId,
 }) {
   if (!customerId) return { activeStamps: 0, unlockedRewards: [] }
-  const client = await resolveClient(supabaseClient)
+  const client = resolveClient(supabaseClient)
 
   const [{ count, error: stampErr }, { data: rewardsData, error: rewardErr }] =
     await Promise.all([
@@ -119,7 +123,7 @@ export async function fetchCustomerLoyaltySnapshot({
  * Fetch active showroom catalog products for verification line items.
  */
 export async function fetchActiveProducts({ supabaseClient } = {}) {
-  const client = await resolveClient(supabaseClient)
+  const client = resolveClient(supabaseClient)
   const { data, error } = await client
     .from('products')
     .select('id, sku, name, category, price, stock_quantity, is_active')
@@ -139,7 +143,7 @@ export async function fetchPurchasesWithDetails({
   supabaseClient,
   limit = 50,
 } = {}) {
-  const client = await resolveClient(supabaseClient)
+  const client = resolveClient(supabaseClient)
   const { data, error } = await client
     .from('purchases')
     .select(
@@ -192,7 +196,7 @@ export async function verifyAndRecordPurchase({
   clientFinalAmount = null,
   notes = '',
 }) {
-  const client = await resolveClient(supabaseClient)
+  const client = resolveClient(supabaseClient)
   const rpcItems = items.map((item) => ({
     product_id: item.productId,
     quantity: Number(item.quantity),
@@ -230,7 +234,7 @@ export async function verifyPendingPurchase({
   supabaseClient,
   purchaseId,
 }) {
-  const client = await resolveClient(supabaseClient)
+  const client = resolveClient(supabaseClient)
   const { data, error } = await client.rpc('verify_purchase_and_issue_stamp', {
     p_purchase_id: purchaseId,
   })
@@ -251,7 +255,7 @@ export async function reversePurchase({
   newStatus,
   reason,
 }) {
-  const client = await resolveClient(supabaseClient)
+  const client = resolveClient(supabaseClient)
   const { data, error } = await client.rpc('reverse_purchase', {
     p_purchase_id: purchaseId,
     p_new_status: newStatus,

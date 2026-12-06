@@ -44,9 +44,16 @@ function getTodayDateString() {
   return `${year}-${month}-${day}`
 }
 
+function createLineKey() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID()
+  }
+  return `line-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+}
+
 function buildLineItem(product) {
   return {
-    lineKey: crypto.randomUUID(),
+    lineKey: createLineKey(),
     productId: product?.id ?? '',
     quantity: 1,
     unitPrice: product ? String(product.price) : '',
