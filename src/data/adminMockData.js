@@ -1,0 +1,362 @@
+import { BRAND_CONFIG } from '../config/brand'
+
+export const ADMIN_NAV_ITEMS = [
+  { id: 'dashboard', label: 'Dashboard', to: '/admin' },
+  { id: 'customers', label: 'Customers', to: '/admin/customers' },
+  { id: 'products', label: 'Products', to: '/admin/products' },
+  { id: 'purchases', label: 'Purchases', to: '/admin/purchases' },
+  { id: 'verify-purchase', label: 'Verify Purchase', to: '/admin/verify-purchase' },
+  { id: 'gifts', label: 'Gifts Management', to: '/admin/gifts' },
+  { id: 'redemptions', label: 'Redemptions', to: '/admin/redemptions' },
+  { id: 'reports', label: 'Reports', to: '/admin/reports' },
+  { id: 'settings', label: 'Settings', to: '/admin/settings' },
+]
+
+export const ADMIN_STATS = {
+  totalRegisteredCustomers: 428,
+  totalPurchases: 1294,
+  totalStampsIssued: 1842,
+  totalActiveRewards: 3,
+  totalRedeemedGifts: 214,
+}
+
+export const ADMIN_CUSTOMERS = [
+  {
+    id: 'DG-2026-0482',
+    fullName: 'Ananya Sharma',
+    email: 'ananya.sharma@example.com',
+    mobileNumber: '+91 98201 44519',
+    currentCardStamps: 7,
+    lifetimeStamps: 16,
+    totalSpend: '₹64,800',
+    joinedAt: '06 Dec 2026',
+    status: 'Active',
+  },
+  {
+    id: 'DG-2026-0481',
+    fullName: 'Rohan Kapoor',
+    email: 'rohan.kapoor@example.com',
+    mobileNumber: '+91 98112 30844',
+    currentCardStamps: 3,
+    lifetimeStamps: 3,
+    totalSpend: '₹18,500',
+    joinedAt: '05 Dec 2026',
+    status: 'Active',
+  },
+  {
+    id: 'DG-2026-0480',
+    fullName: 'Meera Nair',
+    email: 'meera.nair@example.com',
+    mobileNumber: '+91 99004 71235',
+    currentCardStamps: 9,
+    lifetimeStamps: 18,
+    totalSpend: '₹1,14,000',
+    joinedAt: '04 Dec 2026',
+    status: 'Reward Ready',
+  },
+  {
+    id: 'DG-2026-0479',
+    fullName: 'Kabir Malhotra',
+    email: 'kabir.m@example.com',
+    mobileNumber: '+91 98765 11220',
+    currentCardStamps: 5,
+    lifetimeStamps: 5,
+    totalSpend: '₹32,400',
+    joinedAt: '02 Dec 2026',
+    status: 'Active',
+  },
+  {
+    id: 'DG-2026-0478',
+    fullName: 'Diya Deshmukh',
+    email: 'diya.deshmukh@example.com',
+    mobileNumber: '+91 97654 88109',
+    currentCardStamps: 2,
+    lifetimeStamps: 11,
+    totalSpend: '₹59,200',
+    joinedAt: '29 Nov 2026',
+    status: 'Active',
+  },
+]
+
+export const ADMIN_PRODUCTS = [
+  {
+    id: 'PRD-101',
+    sku: 'DG-KUR-014',
+    name: 'Ivory Raw Silk Kurta Pajama',
+    category: 'Menswear',
+    price: '₹6,500',
+    stampsEligible: 1,
+    stock: 24,
+    status: 'In Stock',
+  },
+  {
+    id: 'PRD-102',
+    sku: 'DG-SHW-008',
+    name: 'Navy & Zari Wedding Sherwani',
+    category: 'Groom Wear',
+    price: '₹24,500',
+    stampsEligible: 3,
+    stock: 7,
+    status: 'Low Stock',
+  },
+  {
+    id: 'PRD-103',
+    sku: 'DG-SAR-022',
+    name: 'Banarasi Silk Festive Saree',
+    category: 'Womenswear',
+    price: '₹14,900',
+    stampsEligible: 2,
+    stock: 18,
+    status: 'In Stock',
+  },
+  {
+    id: 'PRD-104',
+    sku: 'DG-KID-019',
+    name: 'Royal Gold Velvet Kids Bandhgala',
+    category: 'Kids Wear',
+    price: '₹4,200',
+    stampsEligible: 1,
+    stock: 15,
+    status: 'In Stock',
+  },
+  {
+    id: 'PRD-105',
+    sku: 'DG-ACC-003',
+    name: 'Embroidered Silk Pocket Square Set',
+    category: 'Accessories',
+    price: '₹1,450',
+    stampsEligible: 0,
+    stock: 32,
+    status: 'Reward Item',
+  },
+]
+
+export const ADMIN_PURCHASES = [
+  {
+    id: 'PUR-9012',
+    receiptNumber: 'DG-8845',
+    customerId: 'DG-2026-0481',
+    customerName: 'Rohan Kapoor',
+    items: 'Ivory Raw Silk Kurta, Pocket Square Set',
+    amount: '₹7,950',
+    stampsAwarded: 2,
+    date: '06 Dec 2026',
+    verificationStatus: 'Pending',
+  },
+  {
+    id: 'PUR-9011',
+    receiptNumber: 'DG-8841',
+    customerId: 'DG-2026-0482',
+    customerName: 'Ananya Sharma',
+    items: 'Ivory Raw Silk Kurta Set, Embroidered Stole',
+    amount: '₹8,450',
+    stampsAwarded: 2,
+    date: '05 Dec 2026',
+    verificationStatus: 'Verified',
+  },
+  {
+    id: 'PUR-9010',
+    receiptNumber: 'DG-8836',
+    customerId: 'DG-2026-0480',
+    customerName: 'Meera Nair',
+    items: 'Navy & Zari Wedding Sherwani',
+    amount: '₹24,500',
+    stampsAwarded: 3,
+    date: '04 Dec 2026',
+    verificationStatus: 'Verified',
+  },
+  {
+    id: 'PUR-9009',
+    receiptNumber: 'DG-8829',
+    customerId: 'DG-2026-0479',
+    customerName: 'Kabir Malhotra',
+    items: 'Banarasi Silk Festive Saree',
+    amount: '₹14,900',
+    stampsAwarded: 2,
+    date: '03 Dec 2026',
+    verificationStatus: 'Verified',
+  },
+  {
+    id: 'PUR-9008',
+    receiptNumber: 'DG-8821',
+    customerId: 'DG-2026-0478',
+    customerName: 'Diya Deshmukh',
+    items: 'Royal Gold Velvet Kids Bandhgala',
+    amount: '₹4,200',
+    stampsAwarded: 1,
+    date: '02 Dec 2026',
+    verificationStatus: 'Pending',
+  },
+]
+
+export const ADMIN_STAMP_ACTIVITY = [
+  {
+    id: 'ACT-504',
+    customerName: 'Ananya Sharma',
+    customerId: 'DG-2026-0482',
+    stampsDelta: '+2 Stamps',
+    reason: 'Verified receipt DG-8841',
+    issuedBy: 'Priya (Showroom Desk)',
+    timestamp: '05 Dec 2026, 4:15 PM',
+  },
+  {
+    id: 'ACT-503',
+    customerName: 'Meera Nair',
+    customerId: 'DG-2026-0480',
+    stampsDelta: '+3 Stamps',
+    reason: 'Verified receipt DG-8836',
+    issuedBy: 'Vikram (Floor Manager)',
+    timestamp: '04 Dec 2026, 6:40 PM',
+  },
+  {
+    id: 'ACT-502',
+    customerName: 'Kabir Malhotra',
+    customerId: 'DG-2026-0479',
+    stampsDelta: '+2 Stamps',
+    reason: 'Verified receipt DG-8829',
+    issuedBy: 'Priya (Showroom Desk)',
+    timestamp: '03 Dec 2026, 1:20 PM',
+  },
+  {
+    id: 'ACT-501',
+    customerName: 'Rohan Kapoor',
+    customerId: 'DG-2026-0481',
+    stampsDelta: '+1 Stamp',
+    reason: 'Welcome showroom purchase',
+    issuedBy: 'Vikram (Floor Manager)',
+    timestamp: '01 Dec 2026, 3:05 PM',
+  },
+]
+
+export const ADMIN_GIFTS = [
+  {
+    id: 'GFT-03',
+    title: '3 Purchases — GIFT',
+    milestoneStamps: 3,
+    voucherPrefix: 'DG-GIFT-03',
+    redeemedCount: 112,
+    status: 'Active',
+    description:
+      'Complimentary garment care, precision alterations, or showroom accessory.',
+  },
+  {
+    id: 'GFT-06',
+    title: '6 Purchases — SUPER GIFT',
+    milestoneStamps: 6,
+    voucherPrefix: 'DG-SUPER-06',
+    redeemedCount: 68,
+    status: 'Active',
+    description:
+      'Curated Dulha Ghar festive accessory hamper or showroom gift credit.',
+  },
+  {
+    id: 'GFT-09',
+    title: '9 Purchases — PREMIUM GIFT',
+    milestoneStamps: 9,
+    voucherPrefix: 'DG-PREM-09',
+    redeemedCount: 34,
+    status: 'Active',
+    description:
+      'Flagship celebration reward across wedding, festive, and family attire.',
+  },
+  {
+    id: 'GFT-ARC',
+    title: 'Festive Brocade Stole Edition',
+    milestoneStamps: 6,
+    voucherPrefix: 'DG-STOLE-06',
+    redeemedCount: 19,
+    status: 'Archived',
+    description: 'Previous festive season gift milestone.',
+  },
+]
+
+export const ADMIN_REDEMPTIONS = [
+  {
+    id: 'RDM-310',
+    customerName: 'Meera Nair',
+    customerId: 'DG-2026-0480',
+    giftTitle: '9 Purchases — PREMIUM GIFT',
+    stampsUsed: 9,
+    voucherCode: 'DG-PREM-09',
+    date: '05 Dec 2026',
+    status: 'Pending Pickup',
+  },
+  {
+    id: 'RDM-309',
+    customerName: 'Ananya Sharma',
+    customerId: 'DG-2026-0482',
+    giftTitle: '3 Purchases — GIFT',
+    stampsUsed: 3,
+    voucherCode: 'DG-GIFT-03',
+    date: '02 Dec 2026',
+    status: 'Redeemed',
+  },
+  {
+    id: 'RDM-308',
+    customerName: 'Kabir Malhotra',
+    customerId: 'DG-2026-0479',
+    giftTitle: '3 Purchases — GIFT',
+    stampsUsed: 3,
+    voucherCode: 'DG-GIFT-03',
+    date: '29 Nov 2026',
+    status: 'Redeemed',
+  },
+  {
+    id: 'RDM-307',
+    customerName: 'Diya Deshmukh',
+    customerId: 'DG-2026-0478',
+    giftTitle: '6 Purchases — SUPER GIFT',
+    stampsUsed: 6,
+    voucherCode: 'DG-SUPER-06',
+    date: '24 Nov 2026',
+    status: 'Redeemed',
+  },
+]
+
+export const MONTHLY_PURCHASE_SERIES = [
+  { month: 'Jul', purchases: 162, revenue: '₹8.4L' },
+  { month: 'Aug', purchases: 189, revenue: '₹9.8L' },
+  { month: 'Sep', purchases: 204, revenue: '₹11.2L' },
+  { month: 'Oct', purchases: 238, revenue: '₹14.6L' },
+  { month: 'Nov', purchases: 265, revenue: '₹18.4L' },
+  { month: 'Dec', purchases: 236, revenue: '₹15.1L' },
+]
+
+export const CUSTOMER_LOYALTY_STATS = [
+  {
+    label: '0–2 Stamps (New Members)',
+    count: 164,
+    sharePercent: 38,
+  },
+  {
+    label: '3–5 Stamps (GIFT Unlocked)',
+    count: 132,
+    sharePercent: 31,
+  },
+  {
+    label: '6–8 Stamps (SUPER GIFT Unlocked)',
+    count: 89,
+    sharePercent: 21,
+  },
+  {
+    label: '9 Stamps (PREMIUM GIFT Ready)',
+    count: 43,
+    sharePercent: 10,
+  },
+]
+
+export const LOYALTY_SUMMARY_METRICS = [
+  { label: 'Repeat Family Visit Rate', value: '64%' },
+  { label: 'Avg. Stamps per Member', value: '4.3' },
+  { label: 'Gift Redemption Rate', value: '71%' },
+]
+
+export const INITIAL_STORE_SETTINGS = {
+  storeName: BRAND_CONFIG.locationLabel,
+  supportEmail: BRAND_CONFIG.supportEmail,
+  currency: 'INR (₹)',
+  minimumSpendPerStamp: '2500',
+  cardMaxStamps: '9',
+  stampExpiryMonths: '12',
+  autoResetAfterNine: true,
+}

@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-navy: #11121B;
+  --color-brand-gold: #D4AF37;
+  --color-brand-ivory: #FAF8F2;
+  --color-brand-charcoal: #242424;
+  --color-brand-muted: #777777;
+  --color-brand-card: #FFFFFF;
+
+  --font-script: "Great Vibes", "Brush Script MT", Georgia, serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #FAF8F2;
+    color: #242424;
+  }
+}
