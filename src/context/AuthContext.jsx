@@ -7,7 +7,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(() => Boolean(supabase))
   const [isRecoveryMode, setIsRecoveryMode] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
 
@@ -18,9 +18,25 @@ export function AuthProvider({ children }) {
     setIsRecoveryMode(false)
   }, [])
 
+  const applyAuthenticatedSession = useCallback(
+    ({ session: nextSession, user: nextUser, profile: nextProfile }) => {
+      if (!nextSession || !nextUser || !nextProfile?.is_active) {
+        clearAuthState()
+        return null
+      }
+      setSession(nextSession)
+      setUser(nextUser)
+      setProfile(nextProfile)
+      setSessionExpired(false)
+      setIsLoading(false)
+      return nextProfile
+    },
+    [clearAuthState]
+  )
+
   const syncProfileForUser = useCallback(
     async (authUser) => {
-      if (!authUser) {
+      if (!authUser || !supabase) {
         setProfile(null)
         return null
       }
@@ -43,7 +59,12 @@ export function AuthProvider({ children }) {
   )
 
   useEffect(() => {
+    if (!supabase) {
+      return undefined
+    }
+
     let mounted = true
+    let deferredSyncTimer = null
 
     const initializeSession = async () => {
       try {
@@ -95,7 +116,7 @@ export function AuthProvider({ children }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return
 
       if (event === 'PASSWORD_RECOVERY') {
@@ -115,11 +136,24 @@ export function AuthProvider({ children }) {
       setSession(nextSession)
       setUser(nextSession.user)
       setSessionExpired(false)
-      await syncProfileForUser(nextSession.user)
+
+      // Defer Supabase data queries outside the GoTrue auth lock to prevent deadlocks
+      if (deferredSyncTimer) {
+        clearTimeout(deferredSyncTimer)
+      }
+      const nextUser = nextSession.user
+      deferredSyncTimer = setTimeout(() => {
+        if (mounted) {
+          syncProfileForUser(nextUser)
+        }
+      }, 0)
     })
 
     return () => {
       mounted = false
+      if (deferredSyncTimer) {
+        clearTimeout(deferredSyncTimer)
+      }
       subscription.unsubscribe()
     }
   }, [clearAuthState, syncProfileForUser])
@@ -130,10 +164,24 @@ export function AuthProvider({ children }) {
     setSessionExpired(false)
   }, [clearAuthState])
 
-  const refreshProfile = useCallback(async () => {
-    if (!user) return null
-    return syncProfileForUser(user)
-  }, [user, syncProfileForUser])
+  const refreshProfile = useCallback(
+    async (overrideUser = null) => {
+      if (overrideUser) {
+        return syncProfileForUser(overrideUser)
+      }
+      if (user) {
+        return syncProfileForUser(user)
+      }
+      if (!supabase) return null
+      const {
+        data: { user: currentUser },
+      } = await supabase.auth.getUser()
+      if (!currentUser) return null
+      setUser(currentUser)
+      return syncProfileForUser(currentUser)
+    },
+    [user, syncProfileForUser]
+  )
 
   const clearSessionExpired = useCallback(() => {
     setSessionExpired(false)
@@ -150,6 +198,7 @@ export function AuthProvider({ children }) {
     isRecoveryMode,
     sessionExpired,
     clearSessionExpired,
+    applyAuthenticatedSession,
     refreshProfile,
     signOut,
   }

@@ -143,7 +143,7 @@ export default function JoinPage() {
       if (result.requiresEmailVerification) {
         setPendingVerificationEmail(values.email.trim().toLowerCase())
       } else {
-        await refreshProfile()
+        await refreshProfile(result.user)
         navigate('/dashboard', { replace: true })
       }
     } catch (error) {

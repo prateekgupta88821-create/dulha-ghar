@@ -206,9 +206,25 @@ export async function requestPasswordReset(email) {
  * Exchange PKCE auth code or verify OTP token_hash from email callback URLs.
  */
 export async function completeAuthCallback({ code, tokenHash, type }) {
+  if (!supabase) {
+    throw new Error('Authentication client is not initialized.')
+  }
+
+  // When detectSessionInUrl: true is active, Supabase may already have exchanged the PKCE code.
+  const { data: currentSessionData, error: sessionErr } =
+    await supabase.auth.getSession()
+  if (!sessionErr && currentSessionData?.session?.user && !tokenHash) {
+    return currentSessionData
+  }
+
   if (code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (error) {
+      // Check once more in case another listener completed the exchange concurrently
+      const { data: fallbackData } = await supabase.auth.getSession()
+      if (fallbackData?.session?.user) {
+        return fallbackData
+      }
       throw mapAuthError(error)
     }
     return data
@@ -225,11 +241,10 @@ export async function completeAuthCallback({ code, tokenHash, type }) {
     return data
   }
 
-  const { data, error } = await supabase.auth.getSession()
-  if (error) {
-    throw mapAuthError(error)
+  if (sessionErr) {
+    throw mapAuthError(sessionErr)
   }
-  return data
+  return currentSessionData
 }
 
 /**

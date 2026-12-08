@@ -66,6 +66,7 @@ export default function LoginPage({ portalRole = 'customer' }) {
     role,
     sessionExpired,
     clearSessionExpired,
+    applyAuthenticatedSession,
     refreshProfile,
   } = useAuth()
 
@@ -155,7 +156,11 @@ export default function LoginPage({ portalRole = 'customer' }) {
         expectedRoles: copy.expectedRoles,
       })
       setValues((prev) => ({ ...prev, password: '' }))
-      await refreshProfile()
+      if (applyAuthenticatedSession) {
+        applyAuthenticatedSession(result)
+      } else {
+        await refreshProfile(result.user)
+      }
       navigate(getRedirectTarget(result.profile.role, location.state?.from), {
         replace: true,
       })

@@ -255,10 +255,14 @@ export default function AdminVerifyPurchasePage() {
 
   const buildBillTimestampIso = (dateStr) => {
     const today = getTodayDateString()
-    if (dateStr === today) {
+    if (!dateStr || dateStr === today) {
       return new Date().toISOString()
     }
-    return new Date(`${dateStr}T12:00:00`).toISOString()
+    const parsed = new Date(`${dateStr}T12:00:00`)
+    if (Number.isNaN(parsed.getTime())) {
+      return new Date().toISOString()
+    }
+    return parsed.toISOString()
   }
 
   const handlePreSubmit = (event) => {
@@ -280,6 +284,21 @@ export default function AdminVerifyPurchasePage() {
     if (!result.isValid) {
       setFormError(Object.values(result.errors)[0])
       return
+    }
+
+    const stockQtyByProduct = new Map()
+    for (const line of lineItems) {
+      const nextQty = (stockQtyByProduct.get(line.productId) ?? 0) + Number(line.quantity)
+      stockQtyByProduct.set(line.productId, nextQty)
+    }
+    for (const [prodId, totalQty] of stockQtyByProduct.entries()) {
+      const catalogProduct = productMap.get(prodId)
+      if (catalogProduct && totalQty > catalogProduct.stock_quantity) {
+        const msg = `Insufficient showroom stock for "${catalogProduct.name}" (available: ${catalogProduct.stock_quantity}, requested: ${totalQty}).`
+        setFieldErrors({ items: msg })
+        setFormError(msg)
+        return
+      }
     }
 
     setConfirmVerifyModalOpen(true)
@@ -622,6 +641,14 @@ export default function AdminVerifyPurchasePage() {
                 )}
               </FormInput>
 
+              {!isSearchingCustomers && customers.length === 0 && (
+                <p className="rounded-xl border border-[#D4AF37]/30 bg-white px-3.5 py-2 text-xs text-[#777777]">
+                  No active Gift Club customer accounts found. Customers must
+                  register via <span className="font-mono text-[#11121B]">/join</span>{' '}
+                  and verify their email before bills can be stamped.
+                </p>
+              )}
+
               {selectedCustomer && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 text-xs">
                   <div>
@@ -774,23 +801,18 @@ export default function AdminVerifyPurchasePage() {
                             <FormInput
                               id={`item-price-${line.lineKey}`}
                               name={`unitPrice-${index}`}
-                              label="Unit Price (₹)"
+                              label="Catalog Unit Price (₹)"
                               type="number"
                               min="0"
                               step="0.01"
-                              value={line.unitPrice}
-                              onChange={(e) =>
-                                handleLineChange(
-                                  line.lineKey,
-                                  'unitPrice',
-                                  e.target.value
-                                )
-                              }
-                              hint={
+                              value={
                                 catalogProduct
-                                  ? `Catalog: ${formatInr(catalogProduct.price)}`
-                                  : undefined
+                                  ? String(catalogProduct.price)
+                                  : line.unitPrice
                               }
+                              readOnly
+                              disabled
+                              hint="Server catalog price"
                             />
                           </div>
 
