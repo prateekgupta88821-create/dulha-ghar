@@ -1,29 +1,27 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   Award,
+  BarChart3,
   Gift,
   Receipt,
+  RefreshCw,
   Stamp,
   UserPlus,
   Users,
 } from 'lucide-react'
 import { BRAND_CONFIG } from '../../config/brand'
-import AdminNoticeBanner from '../../components/admin/AdminNoticeBanner'
 import MonthlyPurchaseChart from '../../components/admin/MonthlyPurchaseChart'
 import StatCard from '../../components/admin/StatCard'
 import StatusBadge from '../../components/admin/StatusBadge'
 import DataTable from '../../components/common/DataTable'
+import ErrorMessage from '../../components/common/ErrorMessage'
+import LoadingSpinner from '../../components/common/LoadingSpinner'
 import {
-  ADMIN_CUSTOMERS,
-  ADMIN_PURCHASES,
-  ADMIN_REDEMPTIONS,
-  ADMIN_STAMP_ACTIVITY,
-  ADMIN_STATS,
-  CUSTOMER_LOYALTY_STATS,
-  LOYALTY_SUMMARY_METRICS,
-  MONTHLY_PURCHASE_SERIES,
-} from '../../data/adminMockData'
+  fetchAdminAnalyticsReport,
+  getPresetDateRange,
+} from '../../services/analyticsService'
 
 const RECENT_PURCHASE_COLUMNS = [
   {
@@ -67,7 +65,7 @@ const RECENT_PURCHASE_COLUMNS = [
     nowrap: true,
     render: (row) => (
       <span className="rounded-full bg-[#11121B] px-2.5 py-0.5 text-xs font-semibold text-[#D4AF37]">
-        +{row.stampsAwarded}
+        {row.stampsAwarded > 0 ? `+${row.stampsAwarded}` : '0'}
       </span>
     ),
   },
@@ -80,6 +78,101 @@ const RECENT_PURCHASE_COLUMNS = [
 ]
 
 export default function AdminDashboardPage() {
+  const [report, setReport] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+
+  useEffect(() => {
+    let mounted = true
+    const defaults = getPresetDateRange('last_6_months')
+
+    fetchAdminAnalyticsReport({
+      startDate: defaults.startDate,
+      endDate: defaults.endDate,
+    })
+      .then((data) => {
+        if (mounted) {
+          setReport(data)
+          setErrorMessage('')
+        }
+      })
+      .catch((err) => {
+        if (mounted) {
+          setErrorMessage(
+            err?.message || 'Unable to load dashboard analytics right now.'
+          )
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          setIsLoading(false)
+        }
+      })
+
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const handleRefresh = async () => {
+    const defaults = getPresetDateRange('last_6_months')
+    setIsRefreshing(true)
+    setErrorMessage('')
+    try {
+      const data = await fetchAdminAnalyticsReport({
+        startDate: defaults.startDate,
+        endDate: defaults.endDate,
+      })
+      setReport(data)
+    } catch (err) {
+      setErrorMessage(
+        err?.message || 'Unable to refresh dashboard analytics right now.'
+      )
+    } finally {
+      setIsRefreshing(false)
+      setIsLoading(false)
+    }
+  }
+
+  if (isLoading && !report) {
+    return (
+      <LoadingSpinner
+        size="lg"
+        label="Loading management dashboard from PostgreSQL..."
+        centered
+      />
+    )
+  }
+
+  const reg = report?.customerRegistrations ?? {
+    totalRegistered: 0,
+    activeCustomers: 0,
+  }
+  const ps = report?.purchaseSummary ?? {
+    lifetimeValidPurchases: 0,
+    reversedPurchases: 0,
+  }
+  const ss = report?.stampStatistics ?? {
+    lifetimeActive: 0,
+    lifetimeReversed: 0,
+    avgStampsPerActiveMember: 0,
+  }
+  const gr = report?.giftRedemptions ?? {
+    totalActiveRewards: 0,
+    lifetimeRedeemed: 0,
+    redemptionRatePercent: 0,
+  }
+  const rc = report?.repeatCustomers ?? { repeatRatePercent: 0 }
+  const cohorts = report?.rewardEligibility?.cohorts ?? []
+  const monthlySeries = report?.monthlySeries ?? []
+  const recent = report?.recentActivity ?? {
+    recentPurchases: [],
+    recentRegistrations: [],
+    recentStamps: [],
+    recentRedemptions: [],
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -88,53 +181,83 @@ export default function AdminDashboardPage() {
             {BRAND_CONFIG.shopName} Management Dashboard
           </h1>
           <p className="mt-1 text-sm text-[#777777]">
-            Showroom overview of {BRAND_CONFIG.loyaltyProgramName} members,
-            purchases, stamps, and gift redemptions.
+            Live showroom overview of {BRAND_CONFIG.loyaltyProgramName} members,
+            verified purchases, stamps, and gift redemptions.
           </p>
         </div>
 
-        <Link
-          to="/admin/verify-purchase"
-          className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37] bg-[#11121B] px-5 py-2.5 text-sm font-semibold text-[#D4AF37] transition-colors hover:bg-[#1d1f2e]"
-        >
-          Verify Purchase
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#11121B]/15 bg-white px-4 py-2.5 text-xs font-semibold text-[#11121B] hover:bg-[#FAF8F2] disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            Refresh
+          </button>
+
+          <Link
+            to="/admin/reports"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#11121B]/20 bg-white px-4 py-2.5 text-xs font-semibold text-[#11121B] hover:bg-[#FAF8F2]"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+            Full Analytics
+          </Link>
+
+          <Link
+            to="/admin/verify-purchase"
+            className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37] bg-[#11121B] px-5 py-2.5 text-sm font-semibold text-[#D4AF37] transition-colors hover:bg-[#1d1f2e]"
+          >
+            Verify Purchase
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
 
-      <AdminNoticeBanner />
+      {errorMessage && (
+        <ErrorMessage
+          title="Could not load dashboard metrics"
+          message={errorMessage}
+          onRetry={handleRefresh}
+          retryLabel="Retry"
+        />
+      )}
 
-      {/* 5 Dashboard Statistics */}
+      {/* 5 Live Dashboard Statistics */}
       <section aria-label="Key showroom statistics">
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
           <StatCard
             label="Total Registered Customers"
-            value={ADMIN_STATS.totalRegisteredCustomers.toLocaleString()}
-            helper="Gift Club members"
+            value={reg.totalRegistered.toLocaleString()}
+            helper={`${reg.activeCustomers.toLocaleString()} active Gift Club members`}
             icon={Users}
           />
           <StatCard
-            label="Total Purchases"
-            value={ADMIN_STATS.totalPurchases.toLocaleString()}
-            helper="Recorded showroom bills"
+            label="Total Valid Purchases"
+            value={ps.lifetimeValidPurchases.toLocaleString()}
+            helper={`${ps.reversedPurchases} refunded/cancelled in period excluded`}
             icon={Receipt}
           />
           <StatCard
-            label="Total Stamps Issued"
-            value={ADMIN_STATS.totalStampsIssued.toLocaleString()}
-            helper="Across Gift Club Passports"
+            label="Active Stamps Issued"
+            value={ss.lifetimeActive.toLocaleString()}
+            helper={`${ss.lifetimeReversed} reversed stamps voided`}
             icon={Stamp}
           />
           <StatCard
-            label="Total Active Rewards"
-            value={ADMIN_STATS.totalActiveRewards}
-            helper="GIFT, SUPER & PREMIUM"
+            label="Active Reward Tiers"
+            value={gr.totalActiveRewards}
+            helper="3, 6 & 9 stamp gift milestones"
             icon={Gift}
           />
           <StatCard
             label="Total Redeemed Gifts"
-            value={ADMIN_STATS.totalRedeemedGifts.toLocaleString()}
-            helper="Claimed at showroom"
+            value={gr.lifetimeRedeemed.toLocaleString()}
+            helper="Completed showroom handovers"
             icon={Award}
           />
         </div>
@@ -143,7 +266,11 @@ export default function AdminDashboardPage() {
       {/* Monthly Purchase Chart + Customer Loyalty Statistics */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
-          <MonthlyPurchaseChart data={MONTHLY_PURCHASE_SERIES} />
+          <MonthlyPurchaseChart
+            data={monthlySeries}
+            startDate={report?.dateRange?.startDate}
+            endDate={report?.dateRange?.endDate}
+          />
         </div>
 
         <section className="min-w-0 rounded-2xl border border-[#11121B]/10 bg-white p-6 shadow-2xs lg:col-span-5">
@@ -155,7 +282,7 @@ export default function AdminDashboardPage() {
           </p>
 
           <div className="mt-5 space-y-4">
-            {CUSTOMER_LOYALTY_STATS.map((bucket) => (
+            {cohorts.map((bucket) => (
               <div key={bucket.label}>
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-[#242424]">
@@ -176,14 +303,24 @@ export default function AdminDashboardPage() {
           </div>
 
           <dl className="mt-6 grid grid-cols-1 gap-3 border-t border-[#11121B]/10 pt-5 sm:grid-cols-3">
-            {LOYALTY_SUMMARY_METRICS.map((metric) => (
-              <div key={metric.label} className="rounded-xl bg-[#FAF8F2] p-3">
-                <dt className="text-[11px] text-[#777777]">{metric.label}</dt>
-                <dd className="mt-1 text-base font-semibold tabular-nums text-[#11121B]">
-                  {metric.value}
-                </dd>
-              </div>
-            ))}
+            <div className="rounded-xl bg-[#FAF8F2] p-3">
+              <dt className="text-[11px] text-[#777777]">Repeat Rate</dt>
+              <dd className="mt-1 text-base font-semibold tabular-nums text-[#11121B]">
+                {rc.repeatRatePercent}%
+              </dd>
+            </div>
+            <div className="rounded-xl bg-[#FAF8F2] p-3">
+              <dt className="text-[11px] text-[#777777]">Avg. Stamps</dt>
+              <dd className="mt-1 text-base font-semibold tabular-nums text-[#11121B]">
+                {ss.avgStampsPerActiveMember}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-[#FAF8F2] p-3">
+              <dt className="text-[11px] text-[#777777]">Redemption Rate</dt>
+              <dd className="mt-1 text-base font-semibold tabular-nums text-[#11121B]">
+                {gr.redemptionRatePercent}%
+              </dd>
+            </div>
           </dl>
         </section>
       </div>
@@ -209,7 +346,9 @@ export default function AdminDashboardPage() {
 
         <DataTable
           columns={RECENT_PURCHASE_COLUMNS}
-          rows={ADMIN_PURCHASES}
+          rows={recent.recentPurchases}
+          emptyTitle="No purchases recorded yet"
+          emptyMessage="Verified showroom purchases will appear here automatically."
           caption="Recent showroom purchases"
         />
       </section>
@@ -232,26 +371,32 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <ul className="mt-4 divide-y divide-[#11121B]/10">
-            {ADMIN_CUSTOMERS.slice(0, 4).map((customer) => (
-              <li
-                key={customer.id}
-                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-[#11121B]">
-                    {customer.fullName}
-                  </p>
-                  <p className="truncate font-mono text-xs text-[#777777]">
-                    {customer.id}
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs text-[#777777]">
-                  {customer.joinedAt}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {recent.recentRegistrations.length === 0 ? (
+            <p className="mt-4 text-xs text-[#777777]">
+              No customer registrations recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-[#11121B]/10">
+              {recent.recentRegistrations.map((customer) => (
+                <li
+                  key={customer.id}
+                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-[#11121B]">
+                      {customer.fullName}
+                    </p>
+                    <p className="truncate font-mono text-xs text-[#777777]">
+                      {customer.memberCode}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs text-[#777777]">
+                    {customer.joinedAt}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="rounded-2xl border border-[#11121B]/10 bg-white p-6 shadow-2xs">
@@ -270,26 +415,32 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <ul className="mt-4 divide-y divide-[#11121B]/10">
-            {ADMIN_STAMP_ACTIVITY.map((entry) => (
-              <li key={entry.id} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-[#11121B]">
-                    {entry.customerName}
+          {recent.recentStamps.length === 0 ? (
+            <p className="mt-4 text-xs text-[#777777]">
+              No stamp issuance activity recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-[#11121B]/10">
+              {recent.recentStamps.map((entry) => (
+                <li key={entry.id} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-[#11121B]">
+                      {entry.customerName}
+                    </p>
+                    <span className="rounded-full bg-[#11121B] px-2.5 py-0.5 text-xs font-semibold text-[#D4AF37]">
+                      {entry.stampsDelta}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#777777]">
+                    Bill {entry.billNumber} &bull; {entry.issuedBy}
                   </p>
-                  <span className="rounded-full bg-[#11121B] px-2.5 py-0.5 text-xs font-semibold text-[#D4AF37]">
-                    {entry.stampsDelta}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-[#777777]">
-                  {entry.reason} &bull; {entry.issuedBy}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#777777]/80">
-                  {entry.timestamp}
-                </p>
-              </li>
-            ))}
-          </ul>
+                  <p className="mt-0.5 text-[11px] text-[#777777]/80">
+                    {entry.timestamp}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="rounded-2xl border border-[#11121B]/10 bg-white p-6 shadow-2xs">
@@ -308,22 +459,28 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <ul className="mt-4 divide-y divide-[#11121B]/10">
-            {ADMIN_REDEMPTIONS.map((item) => (
-              <li key={item.id} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-medium text-[#11121B]">
-                    {item.customerName}
+          {recent.recentRedemptions.length === 0 ? (
+            <p className="mt-4 text-xs text-[#777777]">
+              No gift redemptions recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-[#11121B]/10">
+              {recent.recentRedemptions.map((item) => (
+                <li key={item.id} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-[#11121B]">
+                      {item.customerName}
+                    </p>
+                    <StatusBadge status={item.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-[#242424]">{item.giftTitle}</p>
+                  <p className="mt-0.5 font-mono text-[11px] text-[#777777]">
+                    {item.voucherCode} &bull; {item.date}
                   </p>
-                  <StatusBadge status={item.status} />
-                </div>
-                <p className="mt-1 text-xs text-[#242424]">{item.giftTitle}</p>
-                <p className="mt-0.5 font-mono text-[11px] text-[#777777]">
-                  {item.voucherCode} &bull; {item.date}
-                </p>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>

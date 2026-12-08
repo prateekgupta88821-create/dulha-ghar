@@ -169,16 +169,18 @@ export function AuthProvider({ children }) {
       if (overrideUser) {
         return syncProfileForUser(overrideUser)
       }
-      if (user) {
-        return syncProfileForUser(user)
-      }
       if (!supabase) return null
       const {
         data: { user: currentUser },
       } = await supabase.auth.getUser()
-      if (!currentUser) return null
-      setUser(currentUser)
-      return syncProfileForUser(currentUser)
+      if (currentUser) {
+        setUser(currentUser)
+        return syncProfileForUser(currentUser)
+      }
+      if (user) {
+        return syncProfileForUser(user)
+      }
+      return null
     },
     [user, syncProfileForUser]
   )

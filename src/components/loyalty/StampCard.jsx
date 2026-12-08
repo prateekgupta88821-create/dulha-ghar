@@ -8,16 +8,21 @@ const DEFAULT_MILESTONES = [3, 6, 9]
 export default function StampCard({
   variant = 'member',
   currentStamps = 0,
+  totalValidStamps,
   totalSlots = 9,
   milestoneTargets = DEFAULT_MILESTONES,
   slots: providedSlots,
+  stamps: stampRecords = [],
+  milestones: serverMilestones,
   customerId,
-  cardCycleNumber,
   nextMilestone: providedNextMilestone,
   stampsToNextMilestone: providedRemaining,
 }) {
   const isSample = variant === 'sample'
   const effectiveStamps = isSample ? 0 : currentStamps
+  const validTotal = isSample
+    ? 0
+    : (totalValidStamps ?? effectiveStamps)
 
   const slots =
     providedSlots ??
@@ -68,7 +73,10 @@ export default function StampCard({
                     <span className="font-mono font-medium text-[#D4AF37]">
                       {customerId}
                     </span>{' '}
-                    &bull; Cycle #{cardCycleNumber}
+                    &bull; Lifetime Valid Stamps:{' '}
+                    <span className="font-semibold text-white">
+                      {validTotal}
+                    </span>
                   </>
                 )}
               </p>
@@ -80,10 +88,12 @@ export default function StampCard({
               </div>
               <div className="rounded-xl border border-[#D4AF37]/40 bg-white/5 px-3.5 py-2 text-right">
                 <p className="text-[10px] font-medium uppercase tracking-widest text-stone-400">
-                  {isSample ? 'Card Stamps' : 'Progress'}
+                  {isSample ? 'Card Stamps' : 'Valid Stamps'}
                 </p>
                 <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#D4AF37]">
-                  {effectiveStamps} / {totalSlots}
+                  {isSample
+                    ? `${effectiveStamps} / ${totalSlots}`
+                    : `${validTotal} (${effectiveStamps}/${totalSlots})`}
                 </p>
               </div>
             </div>
@@ -99,19 +109,33 @@ export default function StampCard({
                 aria-label="9 circular stamp positions"
               >
                 {slots.map((slot) => {
-                  const { position, isEarned, isMilestone } = slot
+                  const {
+                    position,
+                    isEarned,
+                    isMilestone,
+                    billNumber,
+                    purchaseShortDate,
+                    purchaseDateFormatted,
+                  } = slot
 
                   return (
                     <div
                       key={position}
                       role="listitem"
+                      title={
+                        isEarned && billNumber
+                          ? `Stamp #${position} • Bill ${billNumber}${purchaseDateFormatted ? ` (${purchaseDateFormatted})` : ''}`
+                          : undefined
+                      }
                       aria-label={`Stamp ${position}: ${
-                        isEarned ? 'Earned' : 'Empty'
+                        isEarned
+                          ? `Earned${billNumber ? `, Bill ${billNumber}` : ''}${purchaseDateFormatted ? `, ${purchaseDateFormatted}` : ''}`
+                          : 'Empty'
                       }${isMilestone ? ', reward milestone' : ''}`}
                       className="flex flex-col items-center"
                     >
                       <div
-                        className={`relative flex aspect-square w-full max-w-[84px] flex-col items-center justify-center rounded-full border-2 transition-colors ${
+                        className={`relative flex aspect-square w-full max-w-[92px] flex-col items-center justify-center rounded-full border-2 px-1 text-center transition-colors ${
                           isEarned
                             ? 'border-[#D4AF37] bg-[#D4AF37] text-[#11121B] shadow-xs'
                             : isMilestone
@@ -122,12 +146,22 @@ export default function StampCard({
                         {isEarned ? (
                           <>
                             <Check
-                              className="h-5 w-5 stroke-[2.5] sm:h-6 sm:w-6"
+                              className="h-4 w-4 shrink-0 stroke-[2.5]"
                               aria-hidden="true"
                             />
-                            <span className="mt-0.5 text-[10px] font-bold tracking-wider uppercase">
+                            <span className="mt-0.5 text-[10px] leading-tight font-bold uppercase">
                               #{position}
                             </span>
+                            {billNumber && (
+                              <span className="max-w-full truncate font-mono text-[9px] leading-tight font-semibold text-[#11121B]">
+                                {billNumber}
+                              </span>
+                            )}
+                            {purchaseShortDate && (
+                              <span className="text-[9px] leading-tight font-medium text-[#11121B]/80">
+                                {purchaseShortDate}
+                              </span>
+                            )}
                           </>
                         ) : (
                           <>
@@ -156,8 +190,20 @@ export default function StampCard({
 
               <ul className="mt-4 space-y-3">
                 {BRAND_CONFIG.milestoneRewards.map((milestone) => {
-                  const isUnlocked =
-                    !isSample && effectiveStamps >= milestone.stamps
+                  const serverItem = Array.isArray(serverMilestones)
+                    ? serverMilestones.find(
+                        (m) => m.milestone_stamps === milestone.stamps || m.target === milestone.stamps
+                      )
+                    : null
+                  const isUnlocked = !isSample
+                    ? serverItem
+                      ? Boolean(serverItem.isUnlocked)
+                      : validTotal >= milestone.stamps
+                    : false
+                  const isRedeemed = Boolean(serverItem?.isRedeemed)
+                  const remaining = serverItem
+                    ? serverItem.stampsRemaining
+                    : Math.max(0, milestone.stamps - validTotal)
 
                   return (
                     <li
@@ -180,20 +226,27 @@ export default function StampCard({
                       {!isSample && (
                         <span
                           className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                            isUnlocked
-                              ? 'bg-[#D4AF37] text-[#11121B]'
-                              : 'border border-stone-600 text-stone-400'
+                            isRedeemed
+                              ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/40'
+                              : isUnlocked
+                                ? 'bg-[#D4AF37] text-[#11121B]'
+                                : 'border border-stone-600 text-stone-400'
                           }`}
                         >
-                          {isUnlocked ? (
+                          {isRedeemed ? (
                             <>
                               <Check className="h-3 w-3" aria-hidden="true" />
-                              Unlocked
+                              Redeemed
+                            </>
+                          ) : isUnlocked ? (
+                            <>
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                              Available
                             </>
                           ) : (
                             <>
                               <Lock className="h-3 w-3" aria-hidden="true" />
-                              {milestone.stamps - effectiveStamps} left
+                              {remaining} left
                             </>
                           )}
                         </span>
@@ -228,6 +281,70 @@ export default function StampCard({
               </div>
             </div>
           </div>
+
+          {/* Live Verified Stamp Ledger (Purchase Date & Bill Reference) */}
+          {!isSample && (
+            <div className="mt-6 border-t border-[#D4AF37]/25 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+                  Verified Stamp Records
+                </p>
+                <span className="text-xs text-stone-400">
+                  {validTotal} active {validTotal === 1 ? 'stamp' : 'stamps'}
+                </span>
+              </div>
+
+              {stampRecords.length === 0 ? (
+                <p className="mt-3 rounded-xl border border-dashed border-[#D4AF37]/30 bg-white/[0.03] px-4 py-3 text-xs text-stone-300">
+                  No verified stamps recorded yet. Make a qualifying ₹1,000+
+                  showroom purchase and present Passport ID{' '}
+                  <span className="font-mono text-[#D4AF37]">{customerId}</span>{' '}
+                  at checkout.
+                </p>
+              ) : (
+                <ul
+                  className="mt-3 grid gap-2.5 sm:grid-cols-2"
+                  aria-label="Stamp purchase references"
+                >
+                  {stampRecords.map((stamp) => (
+                    <li
+                      key={stamp.id}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs ${
+                        stamp.status === 'active'
+                          ? 'border-[#D4AF37]/35 bg-white/[0.05] text-stone-100'
+                          : 'border-stone-700 bg-white/[0.02] text-stone-400 line-through'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-white">
+                          {stamp.status === 'active' && stamp.stampPosition
+                            ? `Stamp #${stamp.stampPosition}`
+                            : 'Voided Stamp'}{' '}
+                          &bull;{' '}
+                          <span className="font-mono text-[#D4AF37]">
+                            {stamp.billNumber}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-stone-400">
+                          {stamp.purchaseDateFormatted} &bull;{' '}
+                          {stamp.amountFormatted}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                          stamp.status === 'active'
+                            ? 'bg-emerald-500/20 text-emerald-200'
+                            : 'bg-stone-700 text-stone-300'
+                        }`}
+                      >
+                        {stamp.status === 'active' ? 'Valid' : 'Voided'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>

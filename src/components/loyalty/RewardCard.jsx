@@ -1,17 +1,22 @@
-import { Check, Lock, Unlock } from 'lucide-react'
+import { Check, CheckCircle2, Clock, Lock, Unlock } from 'lucide-react'
 
 export default function RewardCard({
   title,
   description,
+  imageUrl,
   stampsRequired,
   tier,
   perks = [],
   isUnlocked,
+  isPending = false,
+  isRedeemed = false,
+  availabilityLabel,
   stampsRemaining,
   voucherCode,
   validityNote,
   statusSlot,
   footerSlot,
+  actionSlot,
 }) {
   const hasLockState = typeof isUnlocked === 'boolean'
 
@@ -36,20 +41,34 @@ export default function RewardCard({
           ) : hasLockState ? (
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                isUnlocked
-                  ? 'bg-[#11121B] text-[#D4AF37]'
-                  : 'bg-[#11121B]/10 text-[#777777]'
+                isRedeemed
+                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : isPending
+                    ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                    : isUnlocked
+                      ? 'bg-[#11121B] text-[#D4AF37]'
+                      : 'bg-[#11121B]/10 text-[#777777]'
               }`}
             >
-              {isUnlocked ? (
+              {isRedeemed ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {availabilityLabel ?? 'Redeemed'}
+                </>
+              ) : isPending ? (
+                <>
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {availabilityLabel ?? 'Pending Pickup'}
+                </>
+              ) : isUnlocked ? (
                 <>
                   <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
-                  Unlocked ({stampsRequired} Stamps)
+                  {availabilityLabel ?? `Unlocked (${stampsRequired} Stamps)`}
                 </>
               ) : (
                 <>
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                  Locked ({stampsRequired} Stamps)
+                  {availabilityLabel ?? `Locked (${stampsRequired} Stamps)`}
                 </>
               )}
             </span>
@@ -61,15 +80,23 @@ export default function RewardCard({
         </div>
 
         <div className="mt-4 flex items-start gap-3.5">
-          <span
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border font-display text-lg font-bold ${
-              hasLockState && !isUnlocked
-                ? 'border-[#11121B]/20 bg-white text-[#777777]'
-                : 'border-[#D4AF37] bg-[#11121B] text-[#D4AF37]'
-            }`}
-          >
-            {stampsRequired}
-          </span>
+          {imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={title}
+              className="h-14 w-14 shrink-0 rounded-2xl border border-[#D4AF37]/50 object-cover"
+            />
+          ) : (
+            <span
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border font-display text-lg font-bold ${
+                hasLockState && !isUnlocked
+                  ? 'border-[#11121B]/20 bg-white text-[#777777]'
+                  : 'border-[#D4AF37] bg-[#11121B] text-[#D4AF37]'
+              }`}
+            >
+              {stampsRequired}
+            </span>
+          )}
 
           <div className="min-w-0">
             <h3 className="break-words font-display text-xl font-semibold text-[#11121B]">
@@ -100,8 +127,8 @@ export default function RewardCard({
         )}
       </div>
 
-      {(footerSlot || hasLockState) && (
-        <div className="mt-5 border-t border-[#11121B]/10 pt-4">
+      {(footerSlot || actionSlot || hasLockState) && (
+        <div className="mt-5 space-y-3 border-t border-[#11121B]/10 pt-4">
           {footerSlot ? (
             footerSlot
           ) : isUnlocked ? (
@@ -125,6 +152,7 @@ export default function RewardCard({
               this reward.
             </p>
           )}
+          {actionSlot}
         </div>
       )}
     </article>

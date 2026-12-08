@@ -4,12 +4,15 @@ import {
   CheckCircle2,
   CheckSquare,
   Plus,
+  QrCode,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
 } from 'lucide-react'
+import QrScannerModal from '../../components/admin/QrScannerModal'
 import StatusBadge from '../../components/admin/StatusBadge'
+import { lookupCustomerByQr } from '../../services/qrService'
 import ConfirmationModal from '../../components/common/ConfirmationModal'
 import DataTable from '../../components/common/DataTable'
 import ErrorMessage from '../../components/common/ErrorMessage'
@@ -93,6 +96,8 @@ export default function AdminVerifyPurchasePage() {
   const [confirmVerifyModalOpen, setConfirmVerifyModalOpen] = useState(false)
   const [pendingActionRow, setPendingActionRow] = useState(null)
   const [reversalTarget, setReversalTarget] = useState(null)
+  const [customerScannerOpen, setCustomerScannerOpen] = useState(false)
+  const [qrVerifiedMemberCode, setQrVerifiedMemberCode] = useState('')
   const [reversalStatus, setReversalStatus] = useState('refunded')
   const [reversalReason, setReversalReason] = useState('')
   const [isQueueActionLoading, setIsQueueActionLoading] = useState(false)
@@ -403,6 +408,26 @@ export default function AdminVerifyPurchasePage() {
     }
   }
 
+  const handleCustomerQrScan = async (scannedPayload) => {
+    const lookedUp = await lookupCustomerByQr({ qrPayload: scannedPayload })
+    const customerRecord = {
+      id: lookedUp.customerId,
+      member_code: lookedUp.memberCode,
+      full_name: lookedUp.fullName,
+      mobile_number: lookedUp.mobileNumber,
+      email: lookedUp.email,
+    }
+
+    setCustomers((prev) => {
+      const filtered = prev.filter((item) => item.id !== customerRecord.id)
+      return [customerRecord, ...filtered]
+    })
+    setSelectedCustomerId(customerRecord.id)
+    setQrVerifiedMemberCode(customerRecord.member_code)
+    setFieldErrors((prev) => ({ ...prev, customerId: undefined }))
+    setCustomerScannerOpen(false)
+  }
+
   const columns = [
     {
       key: 'bill_number',
@@ -596,20 +621,30 @@ export default function AdminVerifyPurchasePage() {
 
             {/* Customer Lookup */}
             <div className="space-y-3 rounded-2xl border border-[#11121B]/10 bg-[#FAF8F2]/70 p-4">
-              <div className="relative">
-                <FormInput
-                  id="customer-lookup-query"
-                  name="customerSearch"
-                  label="Customer Lookup (Name, Member Code, Mobile, or Email)"
-                  value={customerSearch}
-                  onChange={(e) => setCustomerSearch(e.target.value)}
-                  placeholder="Search DG-2026-... or mobile number"
-                  className="pl-9"
-                />
-                <Search
-                  className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 text-[#777777]"
-                  aria-hidden="true"
-                />
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <FormInput
+                    id="customer-lookup-query"
+                    name="customerSearch"
+                    label="Customer Lookup (Name, Member Code, Mobile, or Email)"
+                    value={customerSearch}
+                    onChange={(e) => setCustomerSearch(e.target.value)}
+                    placeholder="Search DG-2026-... or mobile number"
+                    className="pl-9"
+                  />
+                  <Search
+                    className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 text-[#777777]"
+                    aria-hidden="true"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCustomerScannerOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#D4AF37] bg-[#11121B] px-3.5 py-2.5 text-xs font-semibold text-[#D4AF37] hover:bg-[#1E2030]"
+                >
+                  <QrCode className="h-4 w-4" aria-hidden="true" />
+                  Scan Customer QR
+                </button>
               </div>
 
               <FormInput
@@ -659,6 +694,11 @@ export default function AdminVerifyPurchasePage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge status="Active" />
+                    {qrVerifiedMemberCode === selectedCustomer.member_code && (
+                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">
+                        QR Verified
+                      </span>
+                    )}
                     <span className="rounded-full bg-[#11121B] px-2.5 py-0.5 font-semibold text-[#D4AF37]">
                       {displayedSnapshot.activeStamps} Active Stamp
                       {displayedSnapshot.activeStamps === 1 ? '' : 's'}
@@ -1004,6 +1044,17 @@ export default function AdminVerifyPurchasePage() {
         isLoading={isQueueActionLoading}
         onConfirm={handleReverseQueuedBill}
         onClose={() => !isQueueActionLoading && setReversalTarget(null)}
+      />
+
+      {/* Customer Identification QR Scanner */}
+      <QrScannerModal
+        isOpen={customerScannerOpen}
+        title="Scan Customer Identification QR"
+        subtitle="Verify member pass before billing"
+        placeholder="STYLESTAMP:ID:DGC-... or DGC-..."
+        submitLabel="Identify Customer"
+        onScan={handleCustomerQrScan}
+        onClose={() => setCustomerScannerOpen(false)}
       />
     </div>
   )

@@ -6,6 +6,8 @@ const STATUS_STYLES = {
   Redeemed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   redeemed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   'In Stock': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  'Out of Stock': 'bg-red-50 text-red-800 border-red-200',
+  Inactive: 'bg-stone-100 text-[#777777] border-stone-200',
   '+1 Active': 'bg-emerald-50 text-emerald-800 border-emerald-200',
   'Eligible (+1 Stamp)': 'bg-[#D4AF37] text-[#11121B] border-[#D4AF37]',
   'Below ₹1,000': 'bg-amber-100 text-amber-950 border-amber-300',

@@ -9,7 +9,34 @@ export default function PurchaseCard({ purchase }) {
     amountFormatted,
     stampsEarned,
     paymentMethod,
+    status = 'verified',
+    stampStatus,
   } = purchase
+
+  const stampBadge =
+    status === 'cancelled' || status === 'refunded' || stampStatus === 'voided'
+      ? {
+          classes: 'bg-stone-100 text-[#777777]',
+          text: status === 'refunded' ? 'Refunded (Void)' : 'Cancelled',
+          earned: false,
+        }
+      : status === 'pending'
+        ? {
+            classes: 'bg-amber-50 text-amber-900',
+            text: 'Pending Verification',
+            earned: false,
+          }
+        : stampsEarned > 0
+          ? {
+              classes: 'bg-[#11121B] text-[#D4AF37]',
+              text: `+${stampsEarned} ${stampsEarned === 1 ? 'Stamp' : 'Stamps'}`,
+              earned: true,
+            }
+          : {
+              classes: 'bg-[#FAF8F2] text-[#777777]',
+              text: 'Below ₹1,000',
+              earned: false,
+            }
 
   return (
     <article className="flex flex-col justify-between gap-4 rounded-2xl border border-[#11121B]/10 bg-white p-4 sm:flex-row sm:items-center sm:p-5">
@@ -36,9 +63,13 @@ export default function PurchaseCard({ purchase }) {
           {amountFormatted}
         </span>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#11121B] px-3 py-1 text-xs font-semibold text-[#D4AF37]">
-          <Check className="h-3.5 w-3.5" aria-hidden="true" />+{stampsEarned}{' '}
-          {stampsEarned === 1 ? 'Stamp' : 'Stamps'}
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${stampBadge.classes}`}
+        >
+          {stampBadge.earned && (
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          {stampBadge.text}
         </span>
       </div>
     </article>
