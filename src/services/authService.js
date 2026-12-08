@@ -27,7 +27,9 @@ export function mapAuthError(error) {
     return new Error('This email or mobile number is already registered, or your details could not be saved.')
   }
   if (code === 'over_email_send_rate_limit' || message.includes('rate limit')) {
-    return new Error('Too many email requests. Please wait a minute before trying again.')
+    return new Error(
+      "Email sending rate limit reached. Supabase's default mailer allows only 2 emails per hour — please wait and try again, or connect Custom SMTP in Supabase Authentication settings."
+    )
   }
   if (code === 'otp_expired' || message.includes('expired') || message.includes('invalid token')) {
     return new Error('This verification or reset link has expired or is invalid. Please request a new one.')
