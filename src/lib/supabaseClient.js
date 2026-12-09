@@ -40,16 +40,41 @@ export function normalizeSupabaseKey(rawKey) {
   return rawKey.trim().replace(/^['"]+|['"]+$/g, '').trim()
 }
 
+/**
+ * Return non-sensitive Supabase URL diagnostics (presence and hostname only).
+ * @param {string | undefined | null} url
+ * @returns {{ hasUrl: boolean, hostname: string | null }}
+ */
+export function getSupabaseDiagnostics(url = supabaseUrl) {
+  if (!url) {
+    return { hasUrl: false, hostname: null }
+  }
+  try {
+    return { hasUrl: true, hostname: new URL(url).hostname }
+  } catch {
+    return { hasUrl: true, hostname: null }
+  }
+}
+
 const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {}
-const supabaseUrl = normalizeSupabaseUrl(env.VITE_SUPABASE_URL)
+const rawSupabaseUrl = env.VITE_SUPABASE_URL
+const supabaseUrl = normalizeSupabaseUrl(rawSupabaseUrl)
 const supabaseKey = normalizeSupabaseKey(
   env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY
 )
 
-if (typeof window !== 'undefined' && (!supabaseUrl || !supabaseKey)) {
-  throw new Error(
-    'Missing Supabase environment variables. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local.'
-  )
+if (typeof window !== 'undefined') {
+  console.info('[Supabase] Client diagnostics:', getSupabaseDiagnostics(supabaseUrl))
+  if (rawSupabaseUrl && supabaseUrl && rawSupabaseUrl.trim() !== supabaseUrl) {
+    console.warn(
+      '[Supabase] Normalized extra path/formatting from VITE_SUPABASE_URL; set only the base project origin URL.'
+    )
+  }
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error(
+      'Missing Supabase environment variables. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local.'
+    )
+  }
 }
 
 const memoryStorage = new Map()
